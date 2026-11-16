@@ -16,6 +16,23 @@ func act(main: Node) -> void:
 	main.player.finish_action()      # animations are visual only; skip waiting for them in tests
 	main.interact()
 
+func find_empty_point(main: Node) -> Vector2:
+	var t: Rect2 = main.Config.TERRITORY
+	var y := t.position.y + 60.0
+	while y < t.end.y - 40.0:
+		var x := t.position.x + 60.0
+		while x < t.end.x - 60.0:
+			var p := Vector2(x, y)
+			var ok: bool = p.distance_to(main.nest_pos) > 140.0 and not main.plot_rect.grow(110.0).has_point(p)
+			for r in main.resources:
+				if p.distance_to(r["pos"]) < 140.0: ok = false
+			for post in main.posts:
+				if p.distance_to(post["pos"]) < 140.0: ok = false
+			if ok: return p
+			x += 20.0
+		y += 20.0
+	return Vector2(-999, -999)
+
 func _initialize() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -31,6 +48,9 @@ func _initialize() -> void:
 	check(main.total_gathered == 27, "gathered 27 items from 9 nodes (got %d)" % main.total_gathered)
 
 	# environmental respawn: depleted nodes stay empty ~1 minute, then regrow
+	var tree_start: Array = []
+	for r in main.resources:
+		if r["type"] == "wood": tree_start.append(r["pos"])
 	var all_empty := true
 	for r in main.resources:
 		if r["charges"] != 0: all_empty = false
@@ -38,13 +58,27 @@ func _initialize() -> void:
 	main._process(30.0)
 	check(main.resources[0]["charges"] == 0, "trees still regrowing after 30s")
 	main._process(31.0)
+	var moved := 0
+	var in_bounds := true
+	var spaced := true
+	var trees: Array = []
+	for r in main.resources:
+		if r["type"] == "wood": trees.append(r)
+	for i in trees.size():
+		if trees[i]["pos"].distance_to(tree_start[i]) >= main.TREE_MOVE_MIN_DISTANCE: moved += 1
+		if not main.Config.TERRITORY.has_point(trees[i]["pos"]): in_bounds = false
+		for j in range(i + 1, trees.size()):
+			if trees[i]["pos"].distance_to(trees[j]["pos"]) < 100.0: spaced = false
+	check(moved >= 1, "trees regrow at a different spot (%d of %d moved)" % [moved, trees.size()])
+	check(in_bounds, "regrown trees stay inside the territory")
+	check(spaced, "regrown trees do not overlap each other")
 	var all_back := true
 	for r in main.resources:
 		if r["charges"] != 3: all_back = false
 	check(all_back, "all nodes respawned after ~1 minute")
 
 	# interacting far from anything does nothing
-	main.player.position = Vector2(700, 330)
+	main.player.position = find_empty_point(main)
 	var before: int = main.total_gathered
 	act(main)
 	check(main.total_gathered == before, "no interaction at unrealistic distance")

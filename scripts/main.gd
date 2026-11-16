@@ -13,6 +13,7 @@ const TREE_LOGS_UNTIL = 0.88
 const TREE_FADE1_UNTIL = 1.0
 const TREE_FADE2_UNTIL = 1.13
 const TREE_EMPTY_SECONDS = 4.0       # bare patch before the first seedling appears
+const TREE_MOVE_MIN_DISTANCE = 150.0 # a regrown tree appears at least this far from where it fell
 const TREE_GROW_SCALE = 0.9          # growth frames are drawn a touch smaller so the last stage matches a full tree
 const TREE_GROW_BLEND_FROM = 0.9     # growth progress where the young tree cross-fades into the full tree
 
@@ -53,9 +54,11 @@ var current_prompt := ""
 var nest_pos := Vector2(444, 354)
 var plot_rect := Rect2()
 var scent_trail := PackedVector2Array()
+var rng := RandomNumberGenerator.new()
 var speckles := PackedVector2Array()
 
 func _ready() -> void:
+	rng.randomize()
 	var t: Rect2 = Config.TERRITORY
 	plot_rect = Rect2(t.position.x + 50, t.end.y - PLOT_SIZE.y - 44.0, PLOT_SIZE.x, PLOT_SIZE.y)
 	_add_resources()
@@ -142,6 +145,39 @@ func objectives() -> Array:
 		["Mark all %d posts (%d/%d)" % [Config.POSTS_TO_MARK, posts_marked(), Config.POSTS_TO_MARK], posts_marked() >= Config.POSTS_TO_MARK],
 		["Harvest the crop", crop_harvested],
 	]
+
+# ---------- tree respawn location ----------
+
+func _pick_tree_spot(tree: Dictionary) -> Vector2:
+	var t: Rect2 = Config.TERRITORY
+	var old: Vector2 = tree["pos"]
+	for i in 80:
+		var c := Vector2(
+			rng.randf_range(t.position.x + 80.0, t.end.x - 80.0),
+			rng.randf_range(t.position.y + 135.0, t.end.y - 50.0))
+		if _tree_spot_ok(c, tree, old):
+			return c
+	return old        # nowhere suitable found: regrow in place
+
+func _tree_spot_ok(c: Vector2, tree: Dictionary, old: Vector2) -> bool:
+	if c.distance_to(old) < TREE_MOVE_MIN_DISTANCE:
+		return false
+	for o in resources:
+		if o == tree:
+			continue
+		var min_d := 120.0 if o["type"] == "wood" else 90.0
+		if c.distance_to(o["pos"]) < min_d:
+			return false
+	if c.distance_to(nest_pos) < Config.NEST_RADIUS + 70.0:
+		return false
+	if plot_rect.grow(70.0).has_point(c):
+		return false
+	for p in posts:
+		if c.distance_to(p["pos"]) < 70.0:
+			return false
+	if player != null and c.distance_to(player.position) < 90.0:
+		return false
+	return true
 
 # ---------- interaction ----------
 
@@ -291,7 +327,13 @@ func _process(delta: float) -> void:
 	for r in resources:
 		if r["charges"] <= 0:
 			r["regrow"] -= delta
+			if r["regrow"] > 0.0 and r["type"] == "wood" and not r.get("moved", false) \
+					and time >= float(r.get("hit_at", 0.0)) + TREE_FADE2_UNTIL:
+				# the felled tree is gone: the next one grows at a different spot
+				r["pos"] = _pick_tree_spot(r)
+				r["moved"] = true
 			if r["regrow"] <= 0.0:
+				r["moved"] = false
 				r["charges"] = Config.RESOURCE_CHARGES
 	if not scent_unlocked and nest_completion() >= Config.SCENT_UNLOCK_NEST_PERCENT:
 		scent_unlocked = true
