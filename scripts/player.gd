@@ -27,9 +27,10 @@ const ACTIONS = {
 		preload("res://assets/player/chop/ready.png"), preload("res://assets/player/chop/windup.png"),
 		preload("res://assets/player/chop/raise.png"), preload("res://assets/player/chop/high.png"),
 		preload("res://assets/player/chop/swing.png"), preload("res://assets/player/chop/strike.png"),
-		preload("res://assets/player/chop/recoil.png"), preload("res://assets/player/chop/crouch_logs.png"),
-		preload("res://assets/player/chop/hold_logs_a.png"), preload("res://assets/player/chop/hold_logs_b.png")],
-		"times": [0.07, 0.08, 0.08, 0.09, 0.07, 0.10, 0.13, 0.20, 0.22, 0.22]},
+		preload("res://assets/player/chop/recoil.png"), preload("res://assets/player/chop/idle_axe.png"),
+		preload("res://assets/player/chop/crouch_logs.png"), preload("res://assets/player/chop/hold_logs_a.png"),
+		preload("res://assets/player/chop/hold_logs_b.png")],
+		"times": [0.07, 0.08, 0.08, 0.09, 0.07, 0.10, 0.13, 0.45, 0.20, 0.22, 0.22]},
 	"pick": {"anchor": 40.5, "frames": [
 		preload("res://assets/player/actions/bend.png"), preload("res://assets/player/actions/gather.png"),
 		preload("res://assets/player/actions/pickup.png"), preload("res://assets/player/actions/stand.png"),

@@ -4,10 +4,19 @@ extends Node2D
 
 const Config = preload("res://scripts/config.gd")
 const PlayerScript = preload("res://scripts/player.gd")
+const TreeArt = preload("res://scripts/tree_art.gd")
 const HudScript = preload("res://scripts/hud.gd")
 
+# Tree timing (seconds after the final axe blow lands): fall frames, logs, fade, then an empty patch
+const TREE_FALL_FRAME_SECONDS = 0.14
+const TREE_LOGS_UNTIL = 0.88
+const TREE_FADE1_UNTIL = 1.0
+const TREE_FADE2_UNTIL = 1.13
+const TREE_EMPTY_SECONDS = 4.0       # bare patch before the first seedling appears
+const TREE_GROW_SCALE = 0.9          # growth frames are drawn a touch smaller so the last stage matches a full tree
+const TREE_GROW_BLEND_FROM = 0.9     # growth progress where the young tree cross-fades into the full tree
+
 const TEX_RESOURCE = {
-	"wood": preload("res://assets/items/tree.png"),
 	"grass": preload("res://assets/items/icon_grass.png"),
 	"leaves": preload("res://assets/items/icon_leaf.png"),
 }
@@ -16,7 +25,6 @@ const TEX_PLOT_SEEDED = preload("res://assets/items/plot_seeded.png")
 const TEX_PLOT_SPROUT = preload("res://assets/items/plot_sprout.png")
 const TEX_PLOT_GROWING = preload("res://assets/items/plot_growing.png")
 const TEX_PLOT_RIPE = preload("res://assets/items/plot_ripe.png")
-const TEX_STUMP = preload("res://assets/items/stump.png")
 const PLOT_SIZE = Vector2(150, 90)
 const PLOT_PAD = Vector2(11, 44)     # transparent margin around the soil in the plot textures
 
@@ -65,9 +73,9 @@ func _ready() -> void:
 func _add_resources() -> void:
 	# Leaf bushes grow beside the trees; grass is scattered around the territory.
 	var defs := [
-		["wood", Vector2(100, 240)], ["leaves", Vector2(176, 288)],
-		["wood", Vector2(270, 240)], ["leaves", Vector2(346, 288)],
-		["wood", Vector2(440, 235)], ["leaves", Vector2(516, 283)],
+		["wood", Vector2(100, 270)], ["leaves", Vector2(178, 312)],
+		["wood", Vector2(270, 270)], ["leaves", Vector2(348, 312)],
+		["wood", Vector2(440, 265)], ["leaves", Vector2(518, 308)],
 		["grass", Vector2(330, 430)], ["grass", Vector2(560, 200)], ["grass", Vector2(650, 450)],
 	]
 	for d in defs:
@@ -355,30 +363,56 @@ func _draw_star(c: Vector2, r: float) -> void:
 		pts.append(c + Vector2(cos(a), sin(a)) * rad)
 	draw_colored_polygon(pts, Color("ffe38a"))
 
+func _tree_frame(r: Dictionary, hit_age: float) -> Texture2D:
+	# Chop damage shows after each blow lands; the last blow topples the tree.
+	var shown: int = r["charges"] + (1 if hit_age < 0.0 else 0)      # blow not landed yet -> previous look
+	if shown >= 1:
+		return TreeArt.CUT[Config.RESOURCE_CHARGES - shown] if shown <= Config.RESOURCE_CHARGES else TreeArt.CUT[0]
+	if hit_age < 0.7:
+		return TreeArt.CUT[3 + mini(int(hit_age / TREE_FALL_FRAME_SECONDS), 4)]     # falling (frames 4-8)
+	if hit_age < TREE_LOGS_UNTIL:
+		return TreeArt.CUT[8]
+	if hit_age < TREE_FADE1_UNTIL:
+		return TreeArt.CUT[9]
+	if hit_age < TREE_FADE2_UNTIL:
+		return TreeArt.CUT[10]
+	var elapsed: float = r["total"] - r["regrow"]
+	if elapsed < TREE_EMPTY_SECONDS:
+		return TreeArt.CUT[11]
+	var g: float = (elapsed - TREE_EMPTY_SECONDS) / maxf(r["total"] - TREE_EMPTY_SECONDS, 1.0)
+	return TreeArt.GROW[clampi(int(g * TreeArt.GROW.size()), 0, TreeArt.GROW.size() - 1)]
+
 func _draw_resource(r: Dictionary) -> void:
 	var pos: Vector2 = r["pos"]
 	var type: String = r["type"]
-	var tex: Texture2D = TEX_RESOURCE[type]
 	var base := pos + Vector2(0, 20)       # ground point under the node
 	var hit_age: float = time - float(r.get("hit_at", -10.0))
-	# a felled tree stays standing until the final axe blow has landed
-	var grown: bool = r["charges"] > 0 or (type == "wood" and hit_age < 0.3)
-	var p := 1.0 if grown else clampf(1.0 - r["regrow"] / r["total"], 0.0, 1.0)   # regrowth progress 0..1
 	if type == "wood":
-		if grown or p >= 0.5:
-			var sc := 1.0 if grown else 0.4 + 0.6 * ((p - 0.5) / 0.5)           # sapling grows back
-			var shake := 0.0
-			if hit_age >= 0.0 and hit_age < 0.35:
-				shake = sin(hit_age * 70.0) * 4.0 * (1.0 - hit_age / 0.35)
-			var size := tex.get_size() * sc
-			draw_texture_rect(tex, Rect2(base + Vector2(shake - size.x / 2.0, -size.y), size), false)
+		var tex := _tree_frame(r, hit_age)
+		var shake := 0.0
+		if r["charges"] > 0 and hit_age >= 0.0 and hit_age < 0.35:
+			shake = sin(hit_age * 70.0) * 3.0 * (1.0 - hit_age / 0.35)
+		var sz := tex.get_size()
+		if TreeArt.GROW.has(tex):
+			var blend := 0.0
+			var elapsed: float = r["total"] - r["regrow"]
+			var g: float = (elapsed - TREE_EMPTY_SECONDS) / maxf(r["total"] - TREE_EMPTY_SECONDS, 1.0)
+			blend = clampf((g - TREE_GROW_BLEND_FROM) / (1.0 - TREE_GROW_BLEND_FROM), 0.0, 1.0)
+			var gs := sz * TREE_GROW_SCALE
+			draw_texture_rect(tex, Rect2(base + Vector2(-gs.x / 2.0, 3.0 - gs.y), gs), false, Color(1, 1, 1, 1.0 - blend))
+			if blend > 0.0:
+				var full: Texture2D = TreeArt.CUT[0]
+				draw_texture(full, base + Vector2(-full.get_size().x / 2.0, 3.0 - full.get_size().y), Color(1, 1, 1, blend))
 		else:
-			draw_texture(TEX_STUMP, base - Vector2(TEX_STUMP.get_size().x / 2.0, TEX_STUMP.get_size().y))
+			draw_texture(tex, base + Vector2(shake - sz.x / 2.0, 3.0 - sz.y))
 		_draw_chips(r, hit_age)
-	else:
-		var sc2 := 1.0 if grown else 0.3 + 0.7 * p                              # regrows from a tiny shoot
-		var size2 := tex.get_size() * sc2
-		draw_texture_rect(tex, Rect2(pos + Vector2(-size2.x / 2.0, 12.0 - size2.y), size2), false, Color(1, 1, 1, 1.0 if grown else 0.75))
+		return
+	var tex2: Texture2D = TEX_RESOURCE[type]
+	var grown: bool = r["charges"] > 0
+	var p := 1.0 if grown else clampf(1.0 - r["regrow"] / r["total"], 0.0, 1.0)   # regrowth progress 0..1
+	var sc2 := 1.0 if grown else 0.3 + 0.7 * p                                    # regrows from a tiny shoot
+	var size2 := tex2.get_size() * sc2
+	draw_texture_rect(tex2, Rect2(pos + Vector2(-size2.x / 2.0, 12.0 - size2.y), size2), false, Color(1, 1, 1, 1.0 if grown else 0.75))
 
 func _draw_chips(r: Dictionary, hit_age: float) -> void:
 	# little wood chips flying away from the axe blow
@@ -386,7 +420,7 @@ func _draw_chips(r: Dictionary, hit_age: float) -> void:
 		return
 	var pos: Vector2 = r["pos"]
 	var side: float = r.get("hit_side", 1.0)
-	var origin := Vector2(pos.x + side * 12.0, pos.y - 6.0)
+	var origin := Vector2(pos.x + side * 12.0, pos.y + 4.0)
 	var fade := 1.0 - hit_age / 0.5
 	for i in 7:
 		var v := Vector2(side * (30.0 + 14.0 * i), -110.0 + 12.0 * i)
