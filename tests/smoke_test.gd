@@ -12,6 +12,10 @@ func check(cond: bool, msg: String) -> void:
 		print("FAIL  ", msg)
 		failures += 1
 
+func act(main: Node) -> void:
+	main.player.finish_action()      # animations are visual only; skip waiting for them in tests
+	main.interact()
+
 func _initialize() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -23,7 +27,7 @@ func _initialize() -> void:
 	for r in main.resources:
 		main.player.position = r["pos"]
 		for i in 4:
-			main.interact()
+			act(main)
 	check(main.total_gathered == 27, "gathered 27 items from 9 nodes (got %d)" % main.total_gathered)
 
 	# environmental respawn: depleted nodes stay empty ~1 minute, then regrow
@@ -42,12 +46,12 @@ func _initialize() -> void:
 	# interacting far from anything does nothing
 	main.player.position = Vector2(700, 330)
 	var before: int = main.total_gathered
-	main.interact()
+	act(main)
 	check(main.total_gathered == before, "no interaction at unrealistic distance")
 
 	# deposit at nest
 	main.player.position = main.nest_pos
-	main.interact()
+	act(main)
 	check(main.nest_completion() == 100.0, "nest reaches 100%% (got %f)" % main.nest_completion())
 	check(main.inventory["wood"] >= 0 and main.inventory["grass"] >= 0 and main.inventory["leaves"] >= 0, "inventory never negative")
 	main._process(0.1)
@@ -57,19 +61,19 @@ func _initialize() -> void:
 	# posts: mark each, then confirm duplicates are not double-counted
 	for p in main.posts:
 		main.player.position = p["pos"]
-		main.interact()
-		main.interact()
+		act(main)
+		act(main)
 	check(main.posts_marked() == 4, "4 posts marked exactly once")
 
 	# crop
 	main.player.position = main.plot_rect.get_center()
-	main.interact()
+	act(main)
 	check(main.crop_state == main.CROP_GROWING, "crop planted")
-	main.interact()
+	act(main)
 	check(main.crop_state == main.CROP_GROWING and not main.crop_harvested, "cannot harvest before regrowth")
 	main._process(100.0)
 	check(main.crop_state == main.CROP_READY, "crop ready after growth time")
-	main.interact()
+	act(main)
 	check(main.crop_harvested, "crop harvested")
 
 	main._process(0.1)

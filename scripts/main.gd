@@ -173,6 +173,8 @@ func find_target() -> Dictionary:
 func interact() -> void:
 	if won or player == null:
 		return
+	if player.is_acting():
+		return        # let the current animation finish (one action at a time)
 	var t := find_target()
 	if t.is_empty():
 		return
@@ -194,13 +196,22 @@ func _gather(r: Dictionary) -> void:
 		hud.toast("Your pack is full of %s." % type)
 		return
 	r["charges"] -= 1
-	if player != null:
-		player.play_action("chop" if type == "wood" else "pick")
 	if r["charges"] <= 0:
 		r["regrow"] = r["total"]
 	inventory[type] += 1
 	total_gathered += 1
 	hud.toast("+1 %s" % type)
+	if player == null:
+		return
+	if type == "wood":
+		# Step in beside the trunk on the side we came from; the axe poses face left, so mirror when we are left of it.
+		var tree_pos: Vector2 = r["pos"]
+		var side := 1.0 if player.position.x >= tree_pos.x else -1.0
+		r["hit_at"] = time + PlayerScript.CHOP_HIT_SECONDS
+		r["hit_side"] = side
+		player.play_action("chop_last" if r["charges"] <= 0 else "chop", side < 0.0, Vector2(tree_pos.x + side * 44.0, tree_pos.y + 4.0))
+	else:
+		player.play_action("pick")
 
 func _use_plot() -> void:
 	if crop_state == CROP_EMPTY:
@@ -285,7 +296,7 @@ func _process(delta: float) -> void:
 	if not won and objectives().all(func(o): return o[1]):
 		won = true
 	var target := find_target()
-	current_prompt = "" if (won or target.is_empty()) else str(target["label"])
+	current_prompt = "" if (won or target.is_empty() or player.is_acting()) else str(target["label"])
 	hud.update_view({
 		"inventory": inventory,
 		"nest_pct": nest_completion(),
@@ -349,19 +360,38 @@ func _draw_resource(r: Dictionary) -> void:
 	var type: String = r["type"]
 	var tex: Texture2D = TEX_RESOURCE[type]
 	var base := pos + Vector2(0, 20)       # ground point under the node
-	var grown: bool = r["charges"] > 0
+	var hit_age: float = time - float(r.get("hit_at", -10.0))
+	# a felled tree stays standing until the final axe blow has landed
+	var grown: bool = r["charges"] > 0 or (type == "wood" and hit_age < 0.3)
 	var p := 1.0 if grown else clampf(1.0 - r["regrow"] / r["total"], 0.0, 1.0)   # regrowth progress 0..1
 	if type == "wood":
 		if grown or p >= 0.5:
 			var sc := 1.0 if grown else 0.4 + 0.6 * ((p - 0.5) / 0.5)           # sapling grows back
+			var shake := 0.0
+			if hit_age >= 0.0 and hit_age < 0.35:
+				shake = sin(hit_age * 70.0) * 4.0 * (1.0 - hit_age / 0.35)
 			var size := tex.get_size() * sc
-			draw_texture_rect(tex, Rect2(base - Vector2(size.x / 2.0, size.y), size), false)
+			draw_texture_rect(tex, Rect2(base + Vector2(shake - size.x / 2.0, -size.y), size), false)
 		else:
 			draw_texture(TEX_STUMP, base - Vector2(TEX_STUMP.get_size().x / 2.0, TEX_STUMP.get_size().y))
+		_draw_chips(r, hit_age)
 	else:
 		var sc2 := 1.0 if grown else 0.3 + 0.7 * p                              # regrows from a tiny shoot
 		var size2 := tex.get_size() * sc2
 		draw_texture_rect(tex, Rect2(pos + Vector2(-size2.x / 2.0, 12.0 - size2.y), size2), false, Color(1, 1, 1, 1.0 if grown else 0.75))
+
+func _draw_chips(r: Dictionary, hit_age: float) -> void:
+	# little wood chips flying away from the axe blow
+	if hit_age < 0.0 or hit_age > 0.5:
+		return
+	var pos: Vector2 = r["pos"]
+	var side: float = r.get("hit_side", 1.0)
+	var origin := Vector2(pos.x + side * 12.0, pos.y - 6.0)
+	var fade := 1.0 - hit_age / 0.5
+	for i in 7:
+		var v := Vector2(side * (30.0 + 14.0 * i), -110.0 + 12.0 * i)
+		var cp := origin + v * hit_age + Vector2(0.0, 300.0 * hit_age * hit_age)
+		draw_rect(Rect2(cp, Vector2(5, 3)), Color(0.89, 0.76, 0.6, fade))
 
 func _draw_nest() -> void:
 	var tier := nest_tier()
