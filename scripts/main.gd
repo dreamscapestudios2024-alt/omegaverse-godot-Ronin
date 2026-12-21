@@ -71,14 +71,14 @@ func _ready() -> void:
 	player.bounds = t.grow(-Config.PLAYER_RADIUS)
 	player.position = nest_pos + Vector2(0, 90)
 	add_child(player)
-	hud.toast("Welcome! You are uncategorised: the virus left no Alpha, Beta or Omega traits. Gather wood, grass and leaves with E.")
+	hud.toast("Welcome! You are uncategorised: the virus left no Alpha, Beta or Omega traits. Chop trees for wood (a felled tree also drops a leaf) and pick grass with E.")
 
 func _add_resources() -> void:
-	# Leaf bushes grow beside the trees; grass is scattered around the territory.
+	# Leaves are no longer separate nodes: felling a tree drops one leaf. Grass is scattered around the territory.
 	var defs := [
-		["wood", Vector2(100, 270)], ["leaves", Vector2(178, 312)],
-		["wood", Vector2(270, 270)], ["leaves", Vector2(348, 312)],
-		["wood", Vector2(440, 265)], ["leaves", Vector2(518, 308)],
+		["wood", Vector2(100, 270)],
+		["wood", Vector2(270, 270)],
+		["wood", Vector2(440, 265)],
 		["grass", Vector2(330, 430)], ["grass", Vector2(560, 200)], ["grass", Vector2(650, 450)],
 	]
 	for d in defs:
@@ -244,7 +244,12 @@ func _gather(r: Dictionary) -> void:
 		r["regrow"] = r["total"]
 	inventory[type] += 1
 	total_gathered += 1
-	hud.toast("+1 %s" % type)
+	if type == "wood" and r["charges"] <= 0 and inventory["leaves"] < Config.INVENTORY_CAP_PER_TYPE:
+		inventory["leaves"] += 1
+		total_gathered += 1
+		hud.toast("+1 wood, +1 leaf (the tree fell)")
+	else:
+		hud.toast("+1 %s" % type)
 	if player == null:
 		return
 	if type == "wood":

@@ -45,7 +45,9 @@ func _initialize() -> void:
 		main.player.position = r["pos"]
 		for i in 4:
 			act(main)
-	check(main.total_gathered == 27, "gathered 27 items from 9 nodes (got %d)" % main.total_gathered)
+	var leaves_total: int = main.inventory["leaves"] + main.nest_deposited["leaves"]   # a grass node near the nest may auto-deposit
+	check(leaves_total == 3, "each felled tree gave 1 leaf (got %d)" % leaves_total)
+	check(main.total_gathered == 21, "gathered 18 items from 6 nodes + 3 leaves from felled trees (got %d)" % main.total_gathered)
 
 	# environmental respawn: depleted nodes stay empty ~1 minute, then regrow
 	var tree_start: Array = []
@@ -76,6 +78,14 @@ func _initialize() -> void:
 	for r in main.resources:
 		if r["charges"] != 3: all_back = false
 	check(all_back, "all nodes respawned after ~1 minute")
+
+	# second harvest round (more leaves for the nest)
+	for r in main.resources:
+		main.player.position = r["pos"]
+		for i in 4:
+			act(main)
+	leaves_total = main.inventory["leaves"] + main.nest_deposited["leaves"]
+	check(leaves_total == 6, "leaves only come from felling trees (got %d)" % leaves_total)
 
 	# interacting far from anything does nothing
 	main.player.position = find_empty_point(main)
