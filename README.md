@@ -32,3 +32,6 @@ Open the folder containing `project.godot` using Godot 4.x and run the main scen
 
 ## Source of truth
 This GitHub repository is the source of truth for code. The linked Omegaverse Game Design Register Google Sheet is the design reference (especially `INITIAL GAME`, `Basics`, and `Background`). If design details are uncertain, document defaults rather than silently presenting them as established rules.
+
+## Trader (provisional addition)
+A shop and trader (top-right of the territory) let you swap spare materials: 5 wood for 1 leaf, 4 grass for 1 leaf (rates in `scripts/config.gd`, `TRADE_OFFERS`). Walk up, press E, then click or press 1 / 2; E or Esc leaves. This is not in the original design docs: it is a provisional Stage 1 addition (direct swaps, unlimited stock, no coins) pending confirmation. A felled tree also drops 1 leaf, even if your wood pack is full.

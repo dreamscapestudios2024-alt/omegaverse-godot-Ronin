@@ -6,6 +6,15 @@ const Config = preload("res://scripts/config.gd")
 const PlayerScript = preload("res://scripts/player.gd")
 const TreeArt = preload("res://scripts/tree_art.gd")
 const HudScript = preload("res://scripts/hud.gd")
+const TEX_SHOP = preload("res://assets/shop/shop.png")
+const TRADER_TEX = {
+	"idle": preload("res://assets/trader/trader_idle.png"),
+	"wave": preload("res://assets/trader/trader_wave.png"),
+	"offer": preload("res://assets/trader/trader_offer.png"),
+	"happy": preload("res://assets/trader/trader_happy.png"),
+	"think": preload("res://assets/trader/trader_think.png"),
+}
+const TRADER_NOTICE_RANGE = 130.0
 
 # Tree timing (seconds after the final axe blow lands): fall frames, logs, fade, then an empty patch
 const TREE_FALL_FRAME_SECONDS = 0.14
@@ -50,6 +59,10 @@ var won := false
 var time := 0.0
 var last_tier := 0
 var current_prompt := ""
+var shop_open := false
+var trader_pose := "idle"
+var trader_pose_until := 0.0     # time until a temporary pose (happy/think) ends
+var shop_rect := Rect2()
 
 var nest_pos := Vector2(444, 354)
 var plot_rect := Rect2()
@@ -69,9 +82,13 @@ func _ready() -> void:
 	add_child(hud)
 	player = PlayerScript.new()
 	player.bounds = t.grow(-Config.PLAYER_RADIUS)
+	shop_rect = Rect2(Config.SHOP_POS - Vector2(TEX_SHOP.get_width() / 2.0, TEX_SHOP.get_height()), TEX_SHOP.get_size())
+	player.blockers = [shop_rect.grow(2.0)]
+	hud.trade_requested.connect(trade)
+	hud.trade_closed.connect(close_shop)
 	player.position = nest_pos + Vector2(0, 90)
 	add_child(player)
-	hud.toast("Welcome! You are uncategorised: the virus left no Alpha, Beta or Omega traits. Chop trees for wood (a felled tree also drops a leaf) and pick grass with E.")
+	hud.toast("Welcome! Chop trees (each felled tree drops 1 leaf), pick grass, and trade spare wood at the shop. Press E.")
 
 func _add_resources() -> void:
 	# Leaves are no longer separate nodes: felling a tree drops one leaf. Grass is scattered around the territory.
@@ -79,7 +96,7 @@ func _add_resources() -> void:
 		["wood", Vector2(100, 270)],
 		["wood", Vector2(270, 270)],
 		["wood", Vector2(440, 265)],
-		["grass", Vector2(330, 430)], ["grass", Vector2(560, 200)], ["grass", Vector2(650, 450)],
+		["grass", Vector2(330, 430)], ["grass", Vector2(540, 395)], ["grass", Vector2(650, 450)],
 	]
 	for d in defs:
 		resources.append({"type": d[0], "pos": d[1], "charges": Config.RESOURCE_CHARGES, "regrow": 0.0, "total": Config.RESPAWN_SECONDS[d[0]]})
@@ -172,6 +189,8 @@ func _tree_spot_ok(c: Vector2, tree: Dictionary, old: Vector2) -> bool:
 		return false
 	if plot_rect.grow(70.0).has_point(c):
 		return false
+	if shop_rect.grow(60.0).has_point(c) or c.distance_to(Config.TRADER_POS) < 100.0:
+		return false
 	for p in posts:
 		if c.distance_to(p["pos"]) < 70.0:
 			return false
@@ -204,6 +223,11 @@ func find_target() -> Dictionary:
 		if dn < best_d:
 			best_d = dn
 			best = {"kind": "nest", "label": "E: add materials to nest"}
+	# trader
+	var dt: float = p.distance_to(Config.TRADER_POS) - 30.0
+	if dt < best_d:
+		best_d = dt
+		best = {"kind": "trader", "label": "E: trade with the trader"}
 	# boundary posts
 	for post in posts:
 		if post["marked"]:
@@ -229,6 +253,8 @@ func interact() -> void:
 			_use_plot()
 		"nest":
 			_deposit()
+		"trader":
+			open_shop()
 		"post":
 			_mark_post(t["ref"])
 
@@ -236,18 +262,21 @@ func _gather(r: Dictionary) -> void:
 	if r["charges"] <= 0:
 		return
 	var type: String = r["type"]
-	if inventory[type] >= Config.INVENTORY_CAP_PER_TYPE:
+	# A full pack of wood must never stop you felling a tree (the leaf matters); the spare log is just left behind.
+	var pack_full: bool = inventory[type] >= Config.INVENTORY_CAP_PER_TYPE
+	if pack_full and type != "wood":
 		hud.toast("Your pack is full of %s." % type)
 		return
 	r["charges"] -= 1
 	if r["charges"] <= 0:
 		r["regrow"] = r["total"]
-	inventory[type] += 1
-	total_gathered += 1
+	if not pack_full:
+		inventory[type] += 1
+		total_gathered += 1
 	if type == "wood" and r["charges"] <= 0 and inventory["leaves"] < Config.INVENTORY_CAP_PER_TYPE:
 		inventory["leaves"] += 1
 		total_gathered += 1
-		hud.toast("+1 wood, +1 leaf (the tree fell)")
+		hud.toast("+1 leaf (the tree fell)" if pack_full else "+1 wood, +1 leaf (the tree fell)")
 	else:
 		hud.toast("+1 %s" % type)
 	if player == null:
@@ -292,6 +321,41 @@ func _deposit() -> void:
 	else:
 		hud.toast("Added %d materials. Nest %d%% complete." % [moved, int(nest_completion())])
 
+func open_shop() -> void:
+	shop_open = true
+	player.frozen = true
+	trader_pose = "offer"
+	hud.show_trade(Config.TRADE_OFFERS)
+
+func close_shop() -> void:
+	shop_open = false
+	if player != null:
+		player.frozen = false
+	trader_pose = "idle"
+	hud.hide_trade()
+
+func trade(i: int) -> bool:
+	if i < 0 or i >= Config.TRADE_OFFERS.size():
+		return false
+	var o: Dictionary = Config.TRADE_OFFERS[i]
+	if inventory[o["give"]] < o["amount"]:
+		hud.toast("You need %d %s for that trade." % [o["amount"], o["give"]])
+		_trader_react("think")
+		return false
+	if inventory[o["get"]] + o["gain"] > Config.INVENTORY_CAP_PER_TYPE:
+		hud.toast("Your pack has no room for more %s." % o["get"])
+		_trader_react("think")
+		return false
+	inventory[o["give"]] -= o["amount"]
+	inventory[o["get"]] += o["gain"]
+	hud.toast("Traded %d %s for %d %s." % [o["amount"], o["give"], o["gain"], o["get"]])
+	_trader_react("happy")
+	return true
+
+func _trader_react(pose: String) -> void:
+	trader_pose = pose
+	trader_pose_until = time + 1.3
+
 func _mark_post(post: Dictionary) -> void:
 	if post["marked"]:
 		return
@@ -310,6 +374,15 @@ func toggle_scent() -> void:
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
+		return
+	if shop_open:
+		match key.keycode:
+			KEY_1:
+				trade(0)
+			KEY_2:
+				trade(1)
+			KEY_E, KEY_ESCAPE:
+				close_shop()
 		return
 	match key.keycode:
 		KEY_E:
@@ -350,6 +423,10 @@ func _process(delta: float) -> void:
 	last_tier = tier
 	if not won and objectives().all(func(o): return o[1]):
 		won = true
+	if trader_pose in ["happy", "think"] and time >= trader_pose_until:
+		trader_pose = "offer" if shop_open else "idle"
+	elif not shop_open and trader_pose in ["idle", "wave"]:
+		trader_pose = "wave" if player.position.distance_to(Config.TRADER_POS) < TRADER_NOTICE_RANGE else "idle"
 	var target := find_target()
 	current_prompt = "" if (won or target.is_empty() or player.is_acting()) else str(target["label"])
 	hud.update_view({
@@ -365,6 +442,8 @@ func _process(delta: float) -> void:
 		"prompt": current_prompt,
 		"player_pos": player.position,
 		"won": won,
+		"shop_open": shop_open,
+		"inventory_for_trade": inventory,
 	})
 	queue_redraw()
 
@@ -378,6 +457,8 @@ func _draw() -> void:
 		draw_line(s, s + Vector2(3, -6), Config.COL_SPECKLE, 2.0)
 	draw_rect(t, Config.COL_BORDER, false, 4.0)
 	_draw_plot()
+	draw_texture(TEX_SHOP, shop_rect.position)
+	_draw_trader()
 	for r in resources:
 		_draw_resource(r)
 	_draw_nest()
@@ -385,6 +466,14 @@ func _draw() -> void:
 		_draw_post(p)
 	if scent_unlocked and scent_on and player != null:
 		_draw_scent()
+
+func _draw_trader() -> void:
+	var tex: Texture2D = TRADER_TEX[trader_pose]
+	var bob := 0.0 if shop_open else sin(time * 2.2) * 1.2
+	draw_set_transform(Config.TRADER_POS + Vector2(0, 2), 0.0, Vector2(1, 0.25))
+	draw_circle(Vector2.ZERO, 26.0, Color(0, 0, 0, 0.12))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	draw_texture(tex, Config.TRADER_POS - Vector2(tex.get_width() / 2.0, tex.get_height() + bob))
 
 func _draw_plot() -> void:
 	var tex: Texture2D = TEX_PLOT_EMPTY

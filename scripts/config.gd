@@ -49,3 +49,11 @@ const COL_TEXT = Color("5b4b66")
 const COL_PINK = Color("f4a6c0")
 const COL_LAVENDER = Color("a18aca")
 const COL_MINT = Color("9fdcb5")
+
+# Trader (PROVISIONAL, not in the original design docs: direct item swaps, unlimited stock, no coins).
+const SHOP_POS = Vector2(688, 292)      # bottom-centre of the shop building
+const TRADER_POS = Vector2(702, 322)    # where the trader stands (feet)
+const TRADE_OFFERS = [
+	{"give": "wood", "amount": 5, "get": "leaves", "gain": 1},
+	{"give": "grass", "amount": 4, "get": "leaves", "gain": 1},
+]

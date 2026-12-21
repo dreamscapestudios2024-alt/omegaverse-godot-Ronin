@@ -10,6 +10,12 @@ const INV_ICONS = [
 	["crops", preload("res://assets/items/icon_sprout_small.png")],
 ]
 
+signal trade_requested(index: int)
+signal trade_closed
+
+var trade_panel: PanelContainer
+var trade_buttons: Array = []
+var trade_offers: Array = []
 var inv_labels := {}
 var mat_label: Label
 var nest_bar: ProgressBar
@@ -140,6 +146,28 @@ func _build() -> void:
 	prompt_label.add_theme_constant_override("outline_size", 8)
 	add_child(prompt_label)
 
+	# Trade menu (opened at the trader)
+	trade_panel = PanelContainer.new()
+	trade_panel.position = Vector2(150, 190)
+	trade_panel.custom_minimum_size = Vector2(400, 0)
+	trade_panel.add_theme_stylebox_override("panel", _style(Color(1.0, 0.97, 0.98, 0.98), Color("6fbf8f")))
+	var tvb := VBoxContainer.new()
+	tvb.add_theme_constant_override("separation", 8)
+	trade_panel.add_child(tvb)
+	tvb.add_child(_label("Trader: \"What have you got for me?\"", 18))
+	tvb.add_child(_wrap(_label("Pick a swap (click or press 1 / 2). E or Esc to leave. Trade rates are provisional.", 13), 380))
+	var tbox := VBoxContainer.new()
+	tbox.name = "Offers"
+	tbox.add_theme_constant_override("separation", 6)
+	tvb.add_child(tbox)
+	var close_btn := Button.new()
+	close_btn.text = "Leave shop (E)"
+	_style_button(close_btn)
+	close_btn.pressed.connect(func(): trade_closed.emit())
+	tvb.add_child(close_btn)
+	trade_panel.visible = false
+	add_child(trade_panel)
+
 	# Success banner
 	banner = PanelContainer.new()
 	banner.position = Vector2(150, 250)
@@ -152,6 +180,43 @@ func _build() -> void:
 	bvb.add_child(_wrap(_label("A gentle first chapter finished. Press R to play again.", 16), 470))
 	banner.visible = false
 	add_child(banner)
+
+func show_trade(offers: Array) -> void:
+	trade_offers = offers
+	var box: VBoxContainer = trade_panel.find_child("Offers", true, false)
+	for c in box.get_children():
+		c.queue_free()
+	trade_buttons.clear()
+	for i in offers.size():
+		var o: Dictionary = offers[i]
+		var b := Button.new()
+		b.text = "[%d]  %d %s  for  %d %s" % [i + 1, o["amount"], _nice(o["give"]), o["gain"], _nice(o["get"])]
+		_style_button(b)
+		b.pressed.connect(func(): trade_requested.emit(i))
+		box.add_child(b)
+		trade_buttons.append(b)
+	trade_panel.visible = true
+
+func hide_trade() -> void:
+	trade_panel.visible = false
+
+func _style_button(b: Button) -> void:
+	for state in ["normal", "hover", "pressed", "focus"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = {"normal": Color("e9ddf7"), "hover": Color("d8c6f0"), "pressed": Color("c4aee6"), "focus": Color("e9ddf7")}[state]
+		sb.set_corner_radius_all(10)
+		sb.set_content_margin_all(8)
+		sb.set_border_width_all(2)
+		sb.border_color = Color("a18aca")
+		b.add_theme_stylebox_override(state, sb)
+	b.add_theme_color_override("font_color", Config.COL_TEXT)
+	b.add_theme_color_override("font_hover_color", Config.COL_TEXT)
+	b.add_theme_color_override("font_pressed_color", Config.COL_TEXT)
+	b.add_theme_color_override("font_focus_color", Config.COL_TEXT)
+	b.focus_mode = Control.FOCUS_NONE
+
+func _nice(k: String) -> String:
+	return {"wood": "wood", "grass": "grass", "leaves": "leaf" }.get(k, k)
 
 func toast(text: String) -> void:
 	toast_label.text = text
@@ -168,6 +233,9 @@ func update_view(s: Dictionary) -> void:
 	var inv: Dictionary = s["inventory"]
 	for k in inv_labels:
 		inv_labels[k].text = str(inv[k])
+	for i in trade_buttons.size():
+		var o: Dictionary = trade_offers[i]
+		(trade_buttons[i] as Button).modulate = Color.WHITE if inv[o["give"]] >= o["amount"] else Color(1, 1, 1, 0.5)
 	nest_bar.value = s["nest_pct"]
 	nest_value.text = "%d%%" % int(s["nest_pct"])
 	happy_bar.value = s["happiness"]
@@ -191,7 +259,7 @@ func update_view(s: Dictionary) -> void:
 	mat_label.text = "\n".join(mlines)
 	var pr: String = s["prompt"]
 	prompt_label.text = pr
-	prompt_label.visible = pr != ""
+	prompt_label.visible = pr != "" and not s.get("shop_open", false)
 	var pp: Vector2 = s["player_pos"]
 	prompt_label.position = Vector2(maxf(pp.x - 70.0, 4.0), pp.y - 104.0)
 	banner.visible = s["won"]

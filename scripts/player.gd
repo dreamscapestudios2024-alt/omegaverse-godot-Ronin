@@ -52,6 +52,8 @@ var action_flip := false
 var snap_from := Vector2.ZERO
 var snap_to := Vector2.INF
 var bounds := Rect2()
+var blockers: Array = []    # Rect2s the player cannot walk into (e.g. the shop)
+var frozen := false         # true while a menu is open
 var facing := Vector2.DOWN
 var moving := false
 var walk_time := 0.0
@@ -101,6 +103,10 @@ func _process(delta: float) -> void:
 		moving = false
 		queue_redraw()
 		return
+	if frozen:
+		moving = false
+		queue_redraw()
+		return
 	var dir := Vector2.ZERO
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
 		dir.x -= 1.0
@@ -115,9 +121,24 @@ func _process(delta: float) -> void:
 		dir = dir.normalized()
 		facing = dir
 		walk_time += delta
-		position += dir * Config.PLAYER_SPEED * delta
+		var before := position
+		var step := dir * Config.PLAYER_SPEED * delta
+		position = before + step
+		if _blocked(position):
+			if not _blocked(before + Vector2(step.x, 0.0)):
+				position = before + Vector2(step.x, 0.0)
+			elif not _blocked(before + Vector2(0.0, step.y)):
+				position = before + Vector2(0.0, step.y)
+			else:
+				position = before
 	_clamp_to_bounds()
 	queue_redraw()
+
+func _blocked(p: Vector2) -> bool:
+	for b in blockers:
+		if (b as Rect2).has_point(p):
+			return true
+	return false
 
 func _direction_column() -> int:
 	if absf(facing.x) > absf(facing.y):

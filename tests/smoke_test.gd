@@ -115,6 +115,30 @@ func _initialize() -> void:
 		act(main)
 	check(main.posts_marked() == 4, "4 posts marked exactly once")
 
+	# trader: swap wood/grass for leaves; refuse without enough; full wood pack must not block felling
+	main.inventory["wood"] = 5
+	main.inventory["leaves"] = 0
+	check(main.trade(0), "trade 5 wood for 1 leaf")
+	check(main.inventory["wood"] == 0 and main.inventory["leaves"] == 1, "trade deducted wood and gave a leaf")
+	check(not main.trade(0), "cannot trade without enough wood")
+	main.inventory["grass"] = 4
+	check(main.trade(1) and main.inventory["leaves"] == 2, "trade 4 grass for 1 leaf")
+	main.inventory["wood"] = 20
+	main.inventory["leaves"] = 0
+	var tree: Dictionary = trees[0]
+	tree["charges"] = 3
+	main.player.position = tree["pos"]
+	for i in 3: act(main)
+	check(tree["charges"] == 0 and main.inventory["leaves"] == 1 and main.inventory["wood"] == 20, "felling a tree still gives a leaf when the wood pack is full")
+	main.open_shop()
+	check(main.player.frozen, "player frozen while the shop menu is open")
+	main.close_shop()
+	check(not main.player.frozen, "player free after leaving the shop")
+	var pb: Vector2 = main.shop_rect.get_center()
+	main.player.position = pb + Vector2(-200, 0)
+	main.player.blockers = [main.shop_rect]
+	check(main.player._blocked(pb), "shop footprint blocks walking")
+
 	# crop
 	main.player.position = main.plot_rect.get_center()
 	act(main)
