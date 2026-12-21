@@ -132,7 +132,7 @@ func _build() -> void:
 
 	# Controls
 	var ctl := _panel(Vector2(824, 412), 304)
-	ctl.add_child(_wrap(_label("WASD / Arrows: move\nE: interact (gather, plant, harvest, deposit, mark)\nQ: toggle scent (once unlocked)\nR: restart", 14), 280))
+	ctl.add_child(_wrap(_label("WASD / Arrows: move\nE: interact (gather, plant, harvest, deposit, mark)\nQ: scent    M: music on/off    R: restart", 14), 280))
 
 	# Toast
 	toast_panel = _panel(Vector2(824, 540), 304)

@@ -61,3 +61,6 @@ const TRADE_OFFERS = [
 	{"give": "wood", "amount": 5, "get": "leaves", "gain": 1},
 	{"give": "grass", "amount": 4, "get": "leaves", "gain": 1},
 ]
+
+# Music (PROVISIONAL volume; keep it below the sound effects)
+const MUSIC_VOLUME_DB = -9.0

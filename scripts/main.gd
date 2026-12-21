@@ -6,6 +6,7 @@ const Config = preload("res://scripts/config.gd")
 const PlayerScript = preload("res://scripts/player.gd")
 const TreeArt = preload("res://scripts/tree_art.gd")
 const HudScript = preload("res://scripts/hud.gd")
+const MusicScript = preload("res://scripts/music.gd")
 const TEX_SHOP = preload("res://assets/shop/shop.png")
 const TRADER_TEX = {
 	"idle": preload("res://assets/trader/trader_idle.png"),
@@ -60,6 +61,7 @@ var time := 0.0
 var last_tier := 0
 var current_prompt := ""
 var shop_open := false
+var music: Node
 var trader_pose := "idle"
 var trader_pose_until := 0.0     # time until a temporary pose (happy/think) ends
 var shop_rect := Rect2()
@@ -72,6 +74,8 @@ var speckles := PackedVector2Array()
 
 func _ready() -> void:
 	rng.randomize()
+	music = MusicScript.new()
+	add_child(music)
 	var t: Rect2 = Config.TERRITORY
 	plot_rect = Rect2(t.position.x + 50, t.end.y - PLOT_SIZE.y - 44.0, PLOT_SIZE.x, PLOT_SIZE.y)
 	_add_resources()

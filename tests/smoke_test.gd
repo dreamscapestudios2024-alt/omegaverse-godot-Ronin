@@ -37,6 +37,10 @@ func _initialize() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
+	check(main.music != null and main.music.player.stream.loop, "background music is set up and loops")
+	main.music.toggle_mute()
+	check(main.music.muted, "M mutes the music")
+	main.music.toggle_mute()
 	check(main.nest_completion() == 0.0, "nest starts at 0%")
 	check(not main.scent_unlocked, "scent starts locked")
 
