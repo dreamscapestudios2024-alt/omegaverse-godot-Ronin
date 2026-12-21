@@ -35,3 +35,14 @@ This GitHub repository is the source of truth for code. The linked Omegaverse Ga
 
 ## Trader (provisional addition)
 A shop and trader (top-right of the territory) let you swap spare materials: 5 wood for 1 leaf, 4 grass for 1 leaf (rates in `scripts/config.gd`, `TRADE_OFFERS`). Walk up, press E, then click or press 1 / 2; E or Esc leaves. This is not in the original design docs: it is a provisional Stage 1 addition (direct swaps, unlimited stock, no coins) pending confirmation. A felled tree also drops 1 leaf, even if your wood pack is full.
+
+## Scouts (provisional, version 1)
+Visitors ("scouts", female and male) occasionally walk into the territory, approach Ronin and talk. One scout at a time. No combat, no network, no AI service: plain tables and numbers.
+
+- **Attitude** (Hostile / Neutral / Friendly) is worked out from the scout's **mood** (-100..100), **relationship** with Ronin (-100..100) and their usual **personality**. Personality and current attitude are separate, so a friendly scout can turn hostile for a while without changing who they are. All six attitude changes are possible: trades, choices, being ignored and small random mood swings all move the numbers.
+- **Choices**: Engage, Trade (accept / negotiate / decline), Dismiss politely, Ignore (keys 1-4, Esc = ignore). A polite dismissal never makes a scout hostile by itself.
+- **Trades** use the normal inventory through one atomic function (`try_swap` in `scripts/main.gd`): never negative, never run twice, never over the pack limit.
+- **Safety**: every conversation ends (answer, dismiss, ignore, 25 s of silence, or after 5 exchanges), then the scout walks off and Ronin can move again. Gathering and farming carry on while a scout is still walking over.
+- **Memory**: scouts met this session remember how the last visit ended (not saved between sessions).
+- **Art**: the scout's outfit is their identity and never changes; a small bubble above their head shows the current attitude (red `!` hostile, lavender `?` neutral, green heart friendly).
+- **Code**: `scripts/scout.gd` (data and rules), `scripts/scout_dialogue.gd` (all lines), `scripts/scout_visitor.gd` (visit flow), panel in `scripts/hud.gd`. All numbers (visit timing, mood effects, trade pool, swing chance) are provisional values in `scripts/config.gd` (`SCOUT_*`). Test: `tests/scout_test.gd`.

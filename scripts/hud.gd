@@ -12,6 +12,14 @@ const INV_ICONS = [
 
 signal trade_requested(index: int)
 signal trade_closed
+signal scout_choice(id: String)
+
+var scout_panel: PanelContainer
+var scout_header: Label
+var scout_stats: Label
+var scout_line: Label
+var scout_options: HBoxContainer
+var scout_option_ids: Array = []
 
 var trade_panel: PanelContainer
 var trade_buttons: Array = []
@@ -168,6 +176,26 @@ func _build() -> void:
 	trade_panel.visible = false
 	add_child(trade_panel)
 
+	# Scout conversation panel
+	scout_panel = PanelContainer.new()
+	scout_panel.position = Vector2(24, 452)
+	scout_panel.custom_minimum_size = Vector2(788, 0)
+	scout_panel.add_theme_stylebox_override("panel", _style(Color(1.0, 0.97, 0.98, 0.97), Color("a18aca")))
+	var svb := VBoxContainer.new()
+	svb.add_theme_constant_override("separation", 6)
+	scout_panel.add_child(svb)
+	scout_header = _label("", 18)
+	svb.add_child(scout_header)
+	scout_stats = _label("", 13)
+	svb.add_child(scout_stats)
+	scout_line = _wrap(_label("", 16), 760)
+	svb.add_child(scout_line)
+	scout_options = HBoxContainer.new()
+	scout_options.add_theme_constant_override("separation", 8)
+	svb.add_child(scout_options)
+	scout_panel.visible = false
+	add_child(scout_panel)
+
 	# Success banner
 	banner = PanelContainer.new()
 	banner.position = Vector2(150, 250)
@@ -196,6 +224,34 @@ func show_trade(offers: Array) -> void:
 		box.add_child(b)
 		trade_buttons.append(b)
 	trade_panel.visible = true
+
+const ATTITUDE_COLORS = {"hostile": Color("b84a4a"), "neutral": Color("7a5fb0"), "friendly": Color("3f8f5c")}
+
+func show_scout(v: Dictionary) -> void:
+	var att: String = v["attitude"]
+	scout_header.text = "%s (%s scout) is feeling %s" % [v["name"], "female" if v["gender"] == "f" else "male", att.capitalize()]
+	scout_header.add_theme_color_override("font_color", ATTITUDE_COLORS[att])
+	scout_stats.text = "Usually %s   |   Mood %+d   |   Relationship %+d" % [v["personality"], v["mood"], v["relationship"]]
+	scout_line.text = v["line"]
+	for c in scout_options.get_children():
+		c.queue_free()
+	scout_option_ids.clear()
+	var opts: Array = v["options"]
+	for i in opts.size():
+		var o: Dictionary = opts[i]
+		var b := Button.new()
+		b.text = "[%d] %s" % [i + 1, o["label"]]
+		b.disabled = not o["enabled"]
+		_style_button(b)
+		var id: String = o["id"]
+		b.pressed.connect(func(): scout_choice.emit(id))
+		scout_options.add_child(b)
+	# keep the panel off the player: bottom of the field unless Ronin is down there
+	scout_panel.position = Vector2(24, 130 if float(v.get("player_y", 0.0)) > 380.0 else 452)
+	scout_panel.visible = true
+
+func hide_scout() -> void:
+	scout_panel.visible = false
 
 func hide_trade() -> void:
 	trade_panel.visible = false

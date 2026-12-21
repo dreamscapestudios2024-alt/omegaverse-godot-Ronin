@@ -32,6 +32,11 @@ jobs:
           timeout 120 godot --headless --path . --script res://tests/smoke_test.gd 2>&1 | tee smoke.log
           grep -q "ALL PASSED" smoke.log
           ! grep -E "SCRIPT ERROR|Parse Error" smoke.log
+      - name: Scout system test
+        run: |
+          timeout 120 godot --headless --path . --script res://tests/scout_test.gd 2>&1 | tee scout.log
+          grep -q "ALL PASSED" scout.log
+          ! grep -E "SCRIPT ERROR|Parse Error" scout.log
       - name: Export for Web
         run: |
           mkdir -p build/web
