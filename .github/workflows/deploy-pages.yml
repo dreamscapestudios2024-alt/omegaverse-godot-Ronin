@@ -36,6 +36,19 @@ jobs:
         run: |
           mkdir -p build/web
           godot --headless --verbose --export-release "Web" build/web/index.html
+      - name: Give the game files a unique name per build (stops browsers serving a stale copy)
+        run: |
+          cd build/web
+          V="g$(echo "$GITHUB_SHA" | cut -c1-8)"
+          for f in index.*; do
+            [ "$f" = "index.html" ] && continue
+            mv "$f" "${V}.${f#index.}"
+          done
+          perl -pi -e "s/\"executable\":\"index\"/\"executable\":\"$V\"/; s/\bindex\.(?!html)/$V./g" index.html
+          grep -q "\"executable\":\"$V\"" index.html
+          test -f "$V.pck" && test -f "$V.wasm" && test -f "$V.js"
+          ! grep -q "index\.pck" index.html
+          ls -la
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
