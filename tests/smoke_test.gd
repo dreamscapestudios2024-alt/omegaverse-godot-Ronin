@@ -38,6 +38,9 @@ func _initialize() -> void:
 	root.add_child(main)
 	await process_frame
 	check(main.music != null and main.music.players["main"].stream.loop and main.music.players["shop"].stream.loop, "both music tracks are set up and loop")
+	main.music.set_context("dark")
+	check(main.music.context == "dark" and main.music.players["dark"].stream.loop, "dark track is available and loops")
+	main.music.set_context("main")
 	main.open_shop()
 	main._process(0.01)
 	check(main.music.context == "shop", "shop track plays while the trader menu is open")

@@ -1,12 +1,13 @@
 extends Node
 ## Background music. Browsers block sound until the player interacts, so playback starts on the
 ## first key press or click (fades in). M toggles mute. Two looping tracks cross-fade:
-## "main" (everywhere) and "shop" (while the trader's menu is open).
+## "main" (everywhere), "shop" (while the trader's menu is open) and "dark" (tense moments).
 
 const Config = preload("res://scripts/config.gd")
 const TRACKS = {
 	"main": preload("res://assets/audio/weary_travelers_rest.ogg"),
 	"shop": preload("res://assets/audio/tavern_swagger.ogg"),
+	"dark": preload("res://assets/audio/funeral_procession.ogg"),   # for tense / dark moments
 }
 const FADE_SECONDS = 1.2
 
