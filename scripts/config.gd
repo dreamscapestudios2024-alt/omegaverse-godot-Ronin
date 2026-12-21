@@ -14,7 +14,11 @@ const RESOURCE_CHARGES = 3           # gathers before a node is depleted
 # Environmental respawn: a used-up node regrows on its own after this many seconds.
 # Trees and grass regrow slowly. A felled tree also gives 1 leaf. (PROVISIONAL ~1 minute)
 const RESPAWN_SECONDS = {"wood": 60.0, "grass": 60.0, "leaves": 60.0}
-const INVENTORY_CAP_PER_TYPE = 20
+const INVENTORY_CAP_PER_TYPE = 1000000  # effectively unlimited: Ronin can carry as much of anything as he likes
+const INVENTORY_CAP_WOOD = 1000000
+
+static func inventory_cap(item: String) -> int:
+	return INVENTORY_CAP_WOOD if item == "wood" else INVENTORY_CAP_PER_TYPE
 const GATHER_OBJECTIVE_AMOUNT = 6    # "gather materials" objective: total items gathered
 
 # --- Farming (PROVISIONAL) ---

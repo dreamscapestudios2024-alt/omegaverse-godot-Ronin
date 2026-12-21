@@ -268,7 +268,7 @@ func _gather(r: Dictionary) -> void:
 		return
 	var type: String = r["type"]
 	# A full pack of wood must never stop you felling a tree (the leaf matters); the spare log is just left behind.
-	var pack_full: bool = inventory[type] >= Config.INVENTORY_CAP_PER_TYPE
+	var pack_full: bool = inventory[type] >= Config.inventory_cap(type)
 	if pack_full and type != "wood":
 		hud.toast("Your pack is full of %s." % type)
 		return
@@ -278,7 +278,7 @@ func _gather(r: Dictionary) -> void:
 	if not pack_full:
 		inventory[type] += 1
 		total_gathered += 1
-	if type == "wood" and r["charges"] <= 0 and inventory["leaves"] < Config.INVENTORY_CAP_PER_TYPE:
+	if type == "wood" and r["charges"] <= 0 and inventory["leaves"] < Config.inventory_cap("leaves"):
 		inventory["leaves"] += 1
 		total_gathered += 1
 		hud.toast("+1 leaf (the tree fell)" if pack_full else "+1 wood, +1 leaf (the tree fell)")
@@ -345,7 +345,7 @@ func try_swap(give: String, amount: int, get: String, gain: int) -> String:
 		return "invalid trade"
 	if inventory[give] < amount:
 		return "not enough %s" % give
-	if inventory[get] + gain > Config.INVENTORY_CAP_PER_TYPE:
+	if inventory[get] + gain > Config.inventory_cap(get):
 		return "no room for %s" % get
 	inventory[give] -= amount
 	inventory[get] += gain
