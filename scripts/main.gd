@@ -355,6 +355,7 @@ func _process(delta: float) -> void:
 	hud.update_view({
 		"inventory": inventory,
 		"nest_pct": nest_completion(),
+		"nest_deposited": nest_deposited,
 		"happiness": happiness(),
 		"influence": influence(),
 		"scent_unlocked": scent_unlocked,

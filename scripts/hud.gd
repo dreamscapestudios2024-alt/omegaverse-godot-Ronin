@@ -11,6 +11,7 @@ const INV_ICONS = [
 ]
 
 var inv_labels := {}
+var mat_label: Label
 var nest_bar: ProgressBar
 var nest_value: Label
 var happy_bar: ProgressBar
@@ -119,13 +120,16 @@ func _build() -> void:
 	ovb.add_child(_label("Objectives", 18))
 	obj_label = _wrap(_label(""), 280)
 	ovb.add_child(obj_label)
+	ovb.add_child(_label("Nest materials (delivered)", 18))
+	mat_label = _wrap(_label(""), 280)
+	ovb.add_child(mat_label)
 
 	# Controls
-	var ctl := _panel(Vector2(824, 336), 304)
+	var ctl := _panel(Vector2(824, 412), 304)
 	ctl.add_child(_wrap(_label("WASD / Arrows: move\nE: interact (gather, plant, harvest, deposit, mark)\nQ: toggle scent (once unlocked)\nR: restart", 14), 280))
 
 	# Toast
-	toast_panel = _panel(Vector2(824, 470), 304)
+	toast_panel = _panel(Vector2(824, 540), 304)
 	toast_label = _wrap(_label(""), 280)
 	toast_panel.add_child(toast_label)
 	toast_panel.visible = false
@@ -177,6 +181,14 @@ func update_view(s: Dictionary) -> void:
 	for o in s["objectives"]:
 		lines.append(("[x] " if o[1] else "[ ] ") + o[0])
 	obj_label.text = "\n".join(lines)
+	var mlines := PackedStringArray()
+	var dep: Dictionary = s["nest_deposited"]
+	var names := {"wood": "Wood", "grass": "Grass", "leaves": "Leaves"}
+	for k in Config.NEST_COST:
+		var need: int = Config.NEST_COST[k]
+		var have: int = mini(dep[k], need)
+		mlines.append("%s %d/%d%s" % [names[k], have, need, "  (done)" if have >= need else "  (carrying %d)" % inv[k]])
+	mat_label.text = "\n".join(mlines)
 	var pr: String = s["prompt"]
 	prompt_label.text = pr
 	prompt_label.visible = pr != ""
