@@ -129,7 +129,7 @@ func _initialize() -> void:
 	tree["charges"] = 3
 	main.player.position = tree["pos"]
 	for i in 3: act(main)
-	check(tree["charges"] == 0 and main.inventory["leaves"] == 1 and main.inventory["wood"] == 20, "felling a tree still gives a leaf when the wood pack is full")
+	check(tree["charges"] == 0 and main.inventory["leaves"] == 1 and main.inventory["wood"] == 23, "felling a tree gives 3 wood and 1 leaf even with lots of wood carried")
 	main.open_shop()
 	check(main.player.frozen, "player frozen while the shop menu is open")
 	main.close_shop()
@@ -138,6 +138,13 @@ func _initialize() -> void:
 	main.player.position = pb + Vector2(-200, 0)
 	main.player.blockers = [main.shop_rect]
 	check(main.player._blocked(pb), "shop footprint blocks walking")
+
+	# wood has no pack limit
+	main.inventory["wood"] = 500
+	tree["charges"] = 3
+	main.player.position = tree["pos"]
+	for i in 3: act(main)
+	check(main.inventory["wood"] == 503, "wood can be collected beyond the old limit of 20 (got %d)" % main.inventory["wood"])
 
 	# crop
 	main.player.position = main.plot_rect.get_center()
