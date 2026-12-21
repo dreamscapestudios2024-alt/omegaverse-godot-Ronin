@@ -22,7 +22,7 @@ const CROP_GROW_SECONDS = 12.0
 
 # --- Nest (PROVISIONAL) ---
 const NEST_RADIUS = 46.0
-const NEST_COST = {"wood": 8, "grass": 6, "leaves": 6}   # total needed for 100%
+const NEST_COST = {"wood": 8, "grass": 6, "leaves": 10}   # leaves: 10 so each felled tree's leaf = 10% of the leaf section; total needed for 100%
 const NEST_MILESTONE_STEP = 25       # visual upgrade every 25%
 
 # --- Happiness / influence (PROVISIONAL stand-ins) ---

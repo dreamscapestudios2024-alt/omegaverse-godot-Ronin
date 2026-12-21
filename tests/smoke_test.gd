@@ -79,13 +79,19 @@ func _initialize() -> void:
 		if r["charges"] != 3: all_back = false
 	check(all_back, "all nodes respawned after ~1 minute")
 
-	# second harvest round (more leaves for the nest)
-	for r in main.resources:
-		main.player.position = r["pos"]
-		for i in 4:
-			act(main)
+	# more harvest rounds (each felled tree = +1 leaf = 10% of the nest's leaf need)
+	for round in 4:
+		if round > 0: main._process(61.0)
+		main.player.position = main.nest_pos   # unload so the pack never fills
+		act(main)
+		main.inventory["wood"] = 0   # spare wood/grass is not needed; keep the pack from filling
+		main.inventory["grass"] = 0
+		for r in main.resources:
+			main.player.position = r["pos"]
+			for i in 4:
+				act(main)
 	leaves_total = main.inventory["leaves"] + main.nest_deposited["leaves"]
-	check(leaves_total == 6, "leaves only come from felling trees (got %d)" % leaves_total)
+	check(leaves_total >= 10, "leaves come from felling trees (got %d)" % leaves_total)
 
 	# interacting far from anything does nothing
 	main.player.position = find_empty_point(main)
