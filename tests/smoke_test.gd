@@ -146,6 +146,19 @@ func _initialize() -> void:
 	for i in 3: act(main)
 	check(main.inventory["wood"] == 503, "wood can be collected beyond the old limit of 20 (got %d)" % main.inventory["wood"])
 
+	# nothing has a pack limit
+	var grass_node: Dictionary = {}
+	for r in main.resources:
+		if r["type"] == "grass": grass_node = r
+	main.inventory["grass"] = 400
+	main.inventory["leaves"] = 400
+	grass_node["charges"] = 3
+	main.player.position = grass_node["pos"]
+	for i in 3: act(main)
+	check(main.inventory["grass"] == 403, "grass is not capped (got %d)" % main.inventory["grass"])
+	main.inventory["wood"] = 10
+	check(main.trade(0) and main.inventory["leaves"] == 401, "leaves are not capped either")
+
 	# crop
 	main.player.position = main.plot_rect.get_center()
 	act(main)
