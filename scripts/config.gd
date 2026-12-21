@@ -61,3 +61,43 @@ const TRADE_OFFERS = [
 	{"give": "wood", "amount": 5, "get": "leaves", "gain": 1},
 	{"give": "grass", "amount": 4, "get": "leaves", "gain": 1},
 ]
+
+# ---- Scouts (PROVISIONAL, version 1: not final game-balance rules) ----
+const SCOUT_FIRST_VISIT_SECONDS = 30.0
+const SCOUT_VISIT_GAP_MIN = 75.0         # seconds between visits (random in this range)
+const SCOUT_VISIT_GAP_MAX = 140.0
+const SCOUT_WALK_SPEED = 95.0
+const SCOUT_TALK_RANGE = 95.0            # scout starts talking when this close to Ronin
+const SCOUT_APPROACH_GIVE_UP = 45.0      # seconds before an unreachable scout gives up and leaves
+const SCOUT_TALK_TIMEOUT = 25.0          # seconds without an answer before the scout wanders off
+const SCOUT_MAX_EXCHANGES = 5            # a scout wraps the conversation up after this many exchanges
+const SCOUT_RETURN_CHANCE = 0.5          # chance a visitor is a scout we have met before
+const SCOUT_PERSONALITY_WEIGHTS = {"hostile": 30, "neutral": 35, "friendly": 35}
+const SCOUT_BASE_MOOD = {"hostile": -40, "neutral": 0, "friendly": 40}   # mood a personality starts/returns to
+const SCOUT_BIAS = {"hostile": -10, "neutral": 0, "friendly": 10}        # small constant pull of the personality
+const SCOUT_FRIENDLY_AT = 15.0           # score >= this: acts Friendly. score <= -this: Hostile. In between: Neutral
+const SCOUT_SWING_CHANCE = 0.18          # chance of a random mood swing after an exchange (never twice in a row)
+const SCOUT_SWING_MIN = 25
+const SCOUT_SWING_MAX = 55
+const SCOUT_OFFER_CHANCE = {"hostile": 0.25, "neutral": 0.35, "friendly": 0.5}   # chance a scout proposes a trade after Engage
+const SCOUT_FRIENDLY_RATE = 1.25         # friendly scouts give a bit more, hostile a bit less
+const SCOUT_HOSTILE_RATE = 0.75
+# What Ronin gives -> what the scout gives (before the attitude rate is applied)
+const SCOUT_TRADES = [
+	{"give": "wood", "amount": 4, "get": "grass", "gain": 4},
+	{"give": "grass", "amount": 4, "get": "wood", "gain": 3},
+	{"give": "leaves", "amount": 1, "get": "wood", "gain": 4},
+	{"give": "crops", "amount": 1, "get": "leaves", "gain": 2},
+	{"give": "crops", "amount": 1, "get": "wood", "gain": 4},
+]
+# [mood change, relationship change] for each event, by the scout's CURRENT attitude
+const SCOUT_EFFECTS = {
+	"engage":        {"hostile": [30, 5],   "neutral": [18, 3],  "friendly": [8, 2]},
+	"trade_accept":  {"hostile": [70, 35],  "neutral": [40, 25], "friendly": [25, 15]},
+	"trade_decline": {"hostile": [-10, -5], "neutral": [-25, -8], "friendly": [-70, -25]},
+	"negotiate_ok":  {"hostile": [3, 2],    "neutral": [3, 2],   "friendly": [3, 2]},
+	"negotiate_fail": {"hostile": [-8, -2], "neutral": [-8, -2], "friendly": [-8, -2]},
+	"dismiss":       {"hostile": [-5, 0],   "neutral": [-5, 0],  "friendly": [-10, -3]},
+	"ignore":        {"hostile": [-30, -10], "neutral": [-50, -15], "friendly": [-60, -20]},
+	"timeout":       {"hostile": [-10, -3], "neutral": [-10, -3], "friendly": [-10, -3]},
+}

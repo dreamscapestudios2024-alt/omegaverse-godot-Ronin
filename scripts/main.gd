@@ -6,6 +6,7 @@ const Config = preload("res://scripts/config.gd")
 const PlayerScript = preload("res://scripts/player.gd")
 const TreeArt = preload("res://scripts/tree_art.gd")
 const HudScript = preload("res://scripts/hud.gd")
+const ScoutVisitorScript = preload("res://scripts/scout_visitor.gd")
 const TEX_SHOP = preload("res://assets/shop/shop.png")
 const TRADER_TEX = {
 	"idle": preload("res://assets/trader/trader_idle.png"),
@@ -60,6 +61,7 @@ var time := 0.0
 var last_tier := 0
 var current_prompt := ""
 var shop_open := false
+var scout_visitor: Node2D
 var trader_pose := "idle"
 var trader_pose_until := 0.0     # time until a temporary pose (happy/think) ends
 var shop_rect := Rect2()
@@ -80,12 +82,15 @@ func _ready() -> void:
 	_add_speckles(t)
 	hud = HudScript.new()
 	add_child(hud)
+	scout_visitor = ScoutVisitorScript.new()
+	add_child(scout_visitor)
 	player = PlayerScript.new()
 	player.bounds = t.grow(-Config.PLAYER_RADIUS)
 	shop_rect = Rect2(Config.SHOP_POS - Vector2(TEX_SHOP.get_width() / 2.0, TEX_SHOP.get_height()), TEX_SHOP.get_size())
 	player.blockers = [shop_rect.grow(2.0)]
 	hud.trade_requested.connect(trade)
 	hud.trade_closed.connect(close_shop)
+	scout_visitor.setup(self)
 	player.position = nest_pos + Vector2(0, 90)
 	add_child(player)
 	hud.toast("Welcome! Chop trees (each felled tree drops 1 leaf), pick grass, and trade spare wood at the shop. Press E.")
@@ -334,20 +339,27 @@ func close_shop() -> void:
 	trader_pose = "idle"
 	hud.hide_trade()
 
+## Atomic swap: returns "" on success, otherwise the reason it was refused (nothing changes on refusal).
+func try_swap(give: String, amount: int, get: String, gain: int) -> String:
+	if amount <= 0 or gain <= 0 or not inventory.has(give) or not inventory.has(get):
+		return "invalid trade"
+	if inventory[give] < amount:
+		return "not enough %s" % give
+	if inventory[get] + gain > Config.inventory_cap(get):
+		return "no room for %s" % get
+	inventory[give] -= amount
+	inventory[get] += gain
+	return ""
+
 func trade(i: int) -> bool:
 	if i < 0 or i >= Config.TRADE_OFFERS.size():
 		return false
 	var o: Dictionary = Config.TRADE_OFFERS[i]
-	if inventory[o["give"]] < o["amount"]:
-		hud.toast("You need %d %s for that trade." % [o["amount"], o["give"]])
+	var err := try_swap(o["give"], o["amount"], o["get"], o["gain"])
+	if err != "":
+		hud.toast("You need %d %s for that trade." % [o["amount"], o["give"]] if err.begins_with("not enough") else "Your pack has no room for more %s." % o["get"])
 		_trader_react("think")
 		return false
-	if inventory[o["get"]] + o["gain"] > Config.inventory_cap(o["get"]):
-		hud.toast("Your pack has no room for more %s." % o["get"])
-		_trader_react("think")
-		return false
-	inventory[o["give"]] -= o["amount"]
-	inventory[o["get"]] += o["gain"]
 	hud.toast("Traded %d %s for %d %s." % [o["amount"], o["give"], o["gain"], o["get"]])
 	_trader_react("happy")
 	return true
@@ -375,6 +387,12 @@ func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
 		return
+	if key.keycode == KEY_R:
+		get_tree().reload_current_scene()
+		return
+	if scout_visitor.is_talking():
+		scout_visitor.handle_key(key.keycode)
+		return
 	if shop_open:
 		match key.keycode:
 			KEY_1:
@@ -396,6 +414,7 @@ func _input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	time += delta
+	scout_visitor.step(delta)
 	if crop_state == CROP_GROWING:
 		crop_timer -= delta
 		if crop_timer <= 0.0:
@@ -428,7 +447,7 @@ func _process(delta: float) -> void:
 	elif not shop_open and trader_pose in ["idle", "wave"]:
 		trader_pose = "wave" if player.position.distance_to(Config.TRADER_POS) < TRADER_NOTICE_RANGE else "idle"
 	var target := find_target()
-	current_prompt = "" if (won or target.is_empty() or player.is_acting()) else str(target["label"])
+	current_prompt = "" if (won or target.is_empty() or player.is_acting() or scout_visitor.is_talking()) else str(target["label"])
 	hud.update_view({
 		"inventory": inventory,
 		"nest_pct": nest_completion(),
