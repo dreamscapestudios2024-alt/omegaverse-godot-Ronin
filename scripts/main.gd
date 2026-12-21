@@ -400,6 +400,7 @@ func _input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	time += delta
+	music.set_context("shop" if shop_open else "main")
 	if crop_state == CROP_GROWING:
 		crop_timer -= delta
 		if crop_timer <= 0.0:
